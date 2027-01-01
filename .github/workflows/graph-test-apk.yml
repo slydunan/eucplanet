@@ -19,7 +19,7 @@ jobs:
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: "17" }
       - uses: gradle/actions/setup-gradle@v5
-      - run: chmod +x gradlew && ./gradlew :app:assembleBranch -PappIdSuffix=.graphtest -PappName="EUC Graph Test" --no-daemon
+      - run: chmod +x gradlew && ./gradlew :app:assembleBranch -PappIdSuffix=.fork -PappName="My EUC Planet" --no-daemon
         env: { GRADLE_OPTS: "-Xmx4g -Dorg.gradle.jvmargs=-Xmx4g" }
       - uses: actions/upload-artifact@v6
         with: { name: graph-test-apk, path: app/build/outputs/apk/branch/phone-branch.apk, if-no-files-found: error }
