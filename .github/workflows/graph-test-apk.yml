@@ -1,0 +1,60 @@
+name: Graph test APK
+
+# Fork only: a phone APK with its own id, next to the official app, plus the
+# trip graph tests. Nothing is published, the APK is a workflow artifact.
+
+on:
+  push:
+    branches: [history-ui-tap]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v5
+      - run: chmod +x gradlew && ./gradlew :app:assembleBranch -PappIdSuffix=.graphtest -PappName="EUC Graph Test" --no-daemon
+        env: { GRADLE_OPTS: "-Xmx4g -Dorg.gradle.jvmargs=-Xmx4g" }
+      - uses: actions/upload-artifact@v6
+        with: { name: graph-test-apk, path: app/build/outputs/apk/branch/phone-branch.apk, if-no-files-found: error }
+
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v5
+      - run: chmod +x gradlew && ./gradlew :shared:testAndroidHostTest :app:testDebugUnitTest --continue --no-daemon
+        env: { GRADLE_OPTS: "-Xmx4g -Dorg.gradle.jvmargs=-Xmx4g" }
+
+  gestures:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v5
+      - name: Let the emulator use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - run: chmod +x gradlew && ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon
+        env: { GRADLE_OPTS: "-Xmx4g -Dorg.gradle.jvmargs=-Xmx4g" }
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: false
+          script: ./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.eried.eucplanet.ui.recording.ChartCardGestureTest --no-daemon
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with: { name: gesture-report, path: app/build/outputs/androidTest-results, if-no-files-found: ignore }
